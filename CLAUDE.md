@@ -51,6 +51,12 @@ iOS 전용 개인 일정 앱이다(SwiftUI + SwiftData, iOS 18+). 전체 계획�
   - 할일 완료가 바뀌는 곳(저장, 알림의 "완료", 자정)에서는 `sync()`가 돌아야 한다.
   - 권한은 설정의 "앱 아이콘 배지 켜기"(`settings.badge`, 권한을 묻기 전에만 보임)를 누를 때만 묻는다. 끄기는 iOS 설정에 맡긴다.
   - 반복 할일의 "남음" 표시는 배지가 아니라 잠금화면 원형 위젯이다. iOS 배지는 숫자만 되기 때문이다.
+- 남은 할일 강조(Phase 24, 사용자 요청 2026-12-31): 오늘이거나 지난 날짜의 미완료 할일을 앱 안에서 지나칠 수 없게 한다.
+  - 기준과 수는 앱 아이콘 배지와 같다. 고르기와 문구는 Core `PendingTasks`, 조회는 `Item.undoneDatedTaskPredicate`, 한 건은 `Item.pendingState(on:)`로만 한다.
+  - 배너(`PendingTaskBanner`)에는 닫는 버튼을 두지 않는다. 모두 정리해야 사라진다.
+  - 목록(`PendingTasksSheet`)은 `RootView`의 시트 하나다. 배너로도 열고, 그날 처음 열 때 한 번 저절로 띄운다(`showPendingTasksOnceADay()`).
+    - 알림·위젯·퀵 액션으로 열 화면은 `openDestination`을 거친다. 그러면 목록을 저절로 띄우지 않고, 떠 있으면 먼저 닫는다.
+  - 달력에서는 `MonthLayout.make(…, priorityIDs:)`로 맨 위 레인에 놓고, 빨간 테두리와 ○, 숫자의 빨간 점으로 그린다. 색은 `DayStyle.pendingTaskColor`다.
 - 공휴일은 Core `KoreanHolidays`가 계산하고, 앱에서는 `HolidayService`(보정 자료, 연도별 캐시)를 거쳐 쓴다. 날짜 칸 표시는 Core `DayMarks`로 모은다.
   - 공휴일(`DayMark.holidayNames`)과 개인 휴일(`personalHolidayNames`)은 따로 담는다.
   - 색은 `DayStyle`의 규칙을 따른다: 공휴일과 일요일은 빨강, 개인 휴일은 주황, 토요일은 파랑이다. 화면 코드에 색을 따로 쓰지 않는다.
@@ -142,8 +148,10 @@ iOS 전용 개인 일정 앱이다(SwiftUI + SwiftData, iOS 18+). 전체 계획�
   - 화면 코드에서 `preferredColorScheme`을 쓰지 않는다. 시스템(nil)으로 되돌릴 때 바로 돌아오지 않는 경우가 있다.
 - UI 테스트는 실행 인자(`-UITestFixedToday`, `-UITestSeedData`)로 날짜와 데이터를 고정해서, 항상 같은 스크린샷이 나오게 한다.
 - UI 테스트에서 찾는 요소에는 `accessibilityIdentifier`를 붙인다. 화면 뒤의 달력에도 같은 제목이 보이므로, 시트 안의 텍스트는 목록 식별자 아래에서 찾는다.
-  - 지금 쓰는 식별자: `calendar.day.yyyy-MM-dd`, `calendar.add`, `dayDetail.list`, `dayDetail.add`, `editor.title`, `editor.delete`, `inbox.input`, `inbox.list`, `assign.today`/`assign.tomorrow`/`assign.weekend`, `assign.save`, `editor.body`, `body.mode`, `body.editor`, `body.preview`, `calendar.birthdays`, `birthdays.add`, `person.name`, `recurring.list`, `recurring.add`, `recurring.title`, `birthdays.list`, `holidays.list`, `settings.sync`, `calendar.monthTitle`, `monthPicker.year`/`monthPicker.previousYear`/`monthPicker.nextYear`/`monthPicker.month.N`, `dayDetail.body`, `reader.title`, `reader.category`, `reader.complete`, `dayDetail.timeline`, `settings.dayDetailStyle`, `settings.workdayStart`, `settings.workdayEnd`, `settings.appearance`, `toast`, `toast.undo`, `category.<카테고리 이름>`(없음은 `category.없음`), `reminder.<알림 이름>`(예: `reminder.10분 전`), `editor.moveToInbox`, `settings.support`, `settings.privacy`, `settings.badge`, `editor.cancelled`
+  - 지금 쓰는 식별자: `calendar.day.yyyy-MM-dd`, `calendar.add`, `dayDetail.list`, `dayDetail.add`, `editor.title`, `editor.delete`, `inbox.input`, `inbox.list`, `assign.today`/`assign.tomorrow`/`assign.weekend`, `assign.save`, `editor.body`, `body.mode`, `body.editor`, `body.preview`, `calendar.birthdays`, `birthdays.add`, `person.name`, `recurring.list`, `recurring.add`, `recurring.title`, `birthdays.list`, `holidays.list`, `settings.sync`, `calendar.monthTitle`, `monthPicker.year`/`monthPicker.previousYear`/`monthPicker.nextYear`/`monthPicker.month.N`, `dayDetail.body`, `reader.title`, `reader.category`, `reader.complete`, `dayDetail.timeline`, `settings.dayDetailStyle`, `settings.workdayStart`, `settings.workdayEnd`, `settings.appearance`, `toast`, `toast.undo`, `category.<카테고리 이름>`(없음은 `category.없음`), `reminder.<알림 이름>`(예: `reminder.10분 전`), `editor.moveToInbox`, `settings.support`, `settings.privacy`, `settings.badge`, `editor.cancelled`, `pending.banner`, `pending.list`
   - 취소선을 그은 일정의 제목(목록, 달력 막대·칩)은 접근성 값이 "취소선"이다. UI 테스트는 `value`로 확인한다.
+  - 달력에서 오늘까지 남은 할일의 제목은 접근성 값이 "남은 할일"이다.
+  - 실행 인자 `-UITestPendingTasks`는 샘플에 남은 할일 3개를 더한다. 목록이 저절로 뜨게 하려면 `-pendingSheetShownDay 0`, 막으려면 `-pendingSheetShownDay 20261019`를 함께 넘긴다.
   - 실행 인자 `-UITestQuickAction addTask`는 홈 화면 퀵 액션으로 연 것처럼 시작한다.
   - 실행 인자 `-dayDetailStyle timeline`은 하루 상세를 타임라인으로 연다(UserDefaults 인자 도메인).
   - 실행 인자 `-appearance dark`는 테마를 다크로 연다(같은 인자 도메인).
@@ -151,7 +159,7 @@ iOS 전용 개인 일정 앱이다(SwiftUI + SwiftData, iOS 18+). 전체 계획�
     - 설정의 Picker를 눌러 바꾸지 않는다. 값이 시뮬레이터에 남아 다른 테스트의 스크린샷이 바뀐다.
 - 시트를 닫은 뒤에는 `waitForNonExistence`로 닫힌 것을 확인하고 다음 조작을 한다. 닫히는 중인 시트 위로 탭이 들어가면 엉뚱한 버튼이 눌린다.
 - UI 테스트 도우미(`launchApp`, `drag`, `tabButton`, `attachScreenshot`, `element(_:in:)`)는 `DayGridUITests/UITestSupport.swift`에 있다. 새 테스트 파일도 이것을 쓴다.
-  - 스크린샷 번호: `ScreenshotTests` 01–15와 34, `FeatureScreenshotTests` 16–25, `CalendarExtrasTests` 26–27, `DragTests` 28–29, 33, 40, `TimelineTests` 30–32, `MotionTests` 35–37, `EditorTests` 38–39, `StrikethroughTests` 41–42. 새 화면은 43부터 붙인다. App Store 화면(`AppStoreScreenshotTests`)은 따로 01–09다.
+  - 스크린샷 번호: `ScreenshotTests` 01–15와 34, `FeatureScreenshotTests` 16–25, `CalendarExtrasTests` 26–27, `DragTests` 28–29, 33, 40, `TimelineTests` 30–32, `MotionTests` 35–37, `EditorTests` 38–39, `StrikethroughTests` 41–42, `PendingTaskTests` 43–45. 새 화면은 46부터 붙인다. App Store 화면(`AppStoreScreenshotTests`)은 따로 01–09다.
   - 도우미 `labelContaining(_:in:)`, `scrollUntilVisible(_:in:)`, `setSwitch(_:on:)`(토글 켜고 끄기)도 `UITestSupport.swift`에 있다.
   - 버튼 행(생일, 개인 휴일 목록)은 안의 글자가 라벨 하나로 합쳐질 수 있다. 정확한 글자 대신 `label CONTAINS`로 찾는다.
   - iOS 26 탭 막대의 배지 숫자는 접근성 트리에 나오지 않는다. 배지는 UI 테스트로 검사하지 않고, 개수는 단위 테스트로 확인한다.

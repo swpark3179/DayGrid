@@ -9,6 +9,8 @@ struct ItemMarker: View {
     let item: Item
     /// 작은 체크박스(하루 상세 타임라인의 짧은 칸)
     var compact = false
+    /// 오늘까지 남은 할일이면 체크박스를 빨갛게 그린다.
+    var isPending = false
 
     var body: some View {
         if item.isTask {
@@ -22,7 +24,7 @@ struct ItemMarker: View {
                     }
                 }
             } label: {
-                CompletionCheckmark(isDone: item.isCompleted, isCancelled: item.isCancelled, font: compact ? .callout : .title3)
+                CompletionCheckmark(isDone: item.isCompleted, isCancelled: item.isCancelled, isPending: isPending, font: compact ? .callout : .title3)
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(CompletionCheckmark.actionLabel(isDone: item.isCompleted, isCancelled: item.isCancelled))
@@ -90,19 +92,25 @@ struct BodySummaryLine: View {
 
 /// 완료 체크 기호. 바뀔 때 기호가 갈아 끼워지며 튄다. 완료로 바뀔 때만 성공 햅틱을 준다.
 /// 할일(`ItemMarker`), 반복 할일(`RecurringTaskRow`), 읽기 화면(`ItemReaderView`)이 같이 쓴다.
-/// 취소선을 그은 할일(`isCancelled`)은 ⊘로 그린다.
+/// 취소선을 그은 할일(`isCancelled`)은 ⊘로, 오늘까지 남은 할일(`isPending`)은 빨간 ○로 그린다.
 struct CompletionCheckmark: View {
     let isDone: Bool
     var isCancelled = false
+    var isPending = false
     var font: Font = .title3
 
     var body: some View {
         Image(systemName: symbolName)
             .font(font)
-            .foregroundStyle(isDone ? Color.accentColor : Color.secondary)
+            .foregroundStyle(color)
             .contentTransition(.symbolEffect(.replace))
             .symbolEffect(.bounce, value: isDone)
             .sensoryFeedback(.success, trigger: isDone) { _, done in done }
+    }
+
+    private var color: Color {
+        if isDone { return .accentColor }
+        return isPending ? DayStyle.pendingTaskColor : .secondary
     }
 
     private var symbolName: String {

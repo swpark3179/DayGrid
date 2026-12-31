@@ -730,6 +730,33 @@ docs/ROADMAP.md, CLAUDE.md
   - `MARKETING_VERSION`을 1.2로 올렸다. 새로운 기능 문구(`release_notes.txt`)는 취소선이다.
   - 순서: CloudKit schema(import) → Production 배포 → TestFlight(main) → ASC에서 1.2 버전을 만들고 빌드를 골라 제출(`docs/APP_STORE.md` 7번)
 
+### Phase 24 — 남은 할일 강조 (사용자 요청 2026-12-31)
+- 오늘이거나 지난 날짜의 끝내지 않은 할일을 앱 안에서 지나칠 수 없게 강조한다. 그전에는 앱 아이콘 배지만 알려 주었다.
+- 범위는 앱 아이콘 배지(Phase 22)와 같다. 시작일이 오늘 이하이고, 완료도 취소선도 아닌 할일이다.
+  - 끝나는 날이 오늘보다 앞서면 지난 할일("n일 지남"), 아니면 오늘 할일이다(진행 중인 기간 할일 포함).
+- 사용자 결정(2026-12-31)
+  - 강도: 달력에 고정한 배너 + 그날 처음 열 때 한 번 저절로 뜨는 목록
+  - 달력 모양: 빨간 테두리와 ○, 날짜 숫자에 빨간 점
+  - 목록의 동작: 완료, 편집, 오늘로 옮기기, 내일로 미루기
+- 화면
+  - 배너(`PendingTaskBanner`): "남은 할일 3 · 지난 할일 2". 닫는 버튼이 없고, 모두 정리해야 사라진다. 누르면 목록이 열린다.
+  - 목록(`PendingTasksSheet`): 지난 할일(오래된 것부터)과 오늘. 버튼은 밀기 뒤에 숨기지 않는다. 바꾸면 "실행 취소" 토스트가 뜬다.
+  - 달력 탭의 배지: 다른 탭에서도 수가 보인다.
+  - 달력 칸: 남은 할일은 맨 위 레인에 놓는다. 그래도 숨으면 "+N"이 빨갛다.
+  - 하루 상세: 빨간 체크박스와 "n일 지남"/"오늘까지 남음". 남은 할일이 있으면 "할일" 묶음이 맨 위다. 타임라인 블록은 빨간 테두리다.
+- 모델과 CloudKit 스키마는 바뀌지 않는다.
+- **완료 기준**
+  - Core `PendingTasksTests`, `MonthLayoutOverflowTests`(`priorityEntriesTakeTheTopLanes`, `hiddenPriorityEntriesAreCounted`)가 통과한다.
+  - 앱 `PendingTasksTests`, `LaunchOptionsTests`, UI `PendingTaskTests`(스크린샷 43–45)가 통과한다.
+  - 기기 체크리스트 22장으로 확인한다.
+- **구현 메모**
+  - Core `PendingTasks`가 고르기, 순서, 문구를 정한다. 조회 조건은 `Item.undoneDatedTaskPredicate` 하나를 배지와 같이 쓴다.
+  - `MonthLayout.make(…, priorityIDs:)`: 남은 할일을 먼저 놓는다. 숨은 수는 `Day.hiddenPriorityCount`로 센다.
+  - 저절로 띄우기는 `RootView.showPendingTasksOnceADay()`가 한다. 마지막으로 띄운 날은 `AppSettings.pendingSheetShownDayKey`에 적는다.
+    - 앱이 활성화되고 0.7초 뒤에 정한다. 알림을 눌러 연 경우 갈 곳이 늦게 들어오기 때문이다.
+    - 알림·위젯·퀵 액션으로 열었거나 다른 시트가 떠 있으면 띄우지 않고, 띄운 날로도 적지 않는다.
+    - 목록이 떠 있을 때 알림을 누르면 목록을 닫은 뒤 그 화면을 연다(`openDestination`).
+
 ### 이후 확장 (선택)
 - 오늘/월간 위젯, App Intents(Siri, 단축어)로 빠른 할일 추가
 - 검색, JSON 내보내기·가져오기(백업), 앱 아이콘 다듬기
@@ -891,6 +918,12 @@ docs/ROADMAP.md, CLAUDE.md
   - 기기: 체크리스트 21장. 먼저 CloudKit 스키마를 Production에 배포한다.
   - TestFlight(버전 1.2): "Check app version"에 "App Store 버전 1.1: READY_FOR_DISTRIBUTION"과 "1.2가 아직 없다" 알림이 나오고, 업로드까지 되는지
 
+- [ ] Phase 24 남은 할일 강조: CI 확인
+  - Core: `PendingTasksTests`, `MonthLayoutOverflowTests`(우선 배치)
+  - 앱: `PendingTasksTests`, `LaunchOptionsTests.pendingTasksAreSeededOnlyWhenAsked`
+  - UI: `PendingTaskTests`(스크린샷 43–45). 스크린샷 29는 지난 날(10/14)에 할일을 넣으므로 이제 배너와 강조가 보인다.
+  - 기기: 체크리스트 22장
+
 ## 진행 방식과 현황
 - 단계마다 브랜치 1개, PR 1개로 진행한다. CI green과 스크린샷 확인을 마친 뒤 머지한다.
 - 단계를 시작할 때 이 문서의 해당 Phase를 다시 읽고, 끝나면 아래 체크박스를 갱신한다.
@@ -919,3 +952,4 @@ docs/ROADMAP.md, CLAUDE.md
 - [ ] Phase 21: App Store 등록 준비(문구, 지원·개인정보 처리방침 페이지, 스크린샷·미리보기 워크플로, 개인정보 매니페스트, 버전 1.0)
 - [ ] Phase 22: 앱 아이콘 배지(오늘까지 남은 할일), 잠금화면 원형 위젯(남으면 꽉 찬 원, 없으면 흐린 ✓)
 - [ ] Phase 23: 취소선(보류·취소한 일정을 지우지 않고 줄을 그음, 남은 할일·알림에서 뺌)
+- [ ] Phase 24: 남은 할일 강조(고정 배너, 하루 한 번 뜨는 목록, 달력의 빨간 테두리와 점)

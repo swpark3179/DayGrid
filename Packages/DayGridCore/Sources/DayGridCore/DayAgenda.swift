@@ -37,6 +37,12 @@ public struct DayAgenda: Sendable, Equatable {
         public let dayNumber: Int
         /// 일정 전체 일수. 하루짜리면 1.
         public let totalDays: Int
+
+        public init(id: UUID, dayNumber: Int, totalDays: Int) {
+            self.id = id
+            self.dayNumber = dayNumber
+            self.totalDays = totalDays
+        }
     }
 
     public let date: LocalDate

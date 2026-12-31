@@ -57,11 +57,14 @@ struct MonthPageView: View {
             let weekCount = max(1, visibleDays.count / 7)
             let rowHeight = geometry.size.height / CGFloat(weekCount)
             let laneLimit = WeekRowView.visibleLaneCount(rowHeight: rowHeight)
+            // 오늘까지 남은 할일은 맨 위 줄에 놓고 강조한다(배너, 앱 아이콘 배지와 같은 기준).
+            let pending = pendingMarks(in: visibleDays)
             let grid = MonthLayout.make(
                 month: month,
                 firstWeekday: firstWeekday,
                 entries: items.compactMap { $0.calendarEntry() },
-                maxVisibleLanes: laneLimit
+                maxVisibleLanes: laneLimit,
+                priorityIDs: pending.ids
             )
             let itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let marks = dayMarks
@@ -74,6 +77,8 @@ struct MonthPageView: View {
                         laneLimit: laneLimit,
                         itemsByID: itemsByID,
                         marks: marks,
+                        pendingIDs: pending.ids,
+                        pendingDays: pending.days,
                         highlighted: highlighted(in: visibleDays),
                         charging: chargingDay,
                         landing: dropState.landing,
@@ -168,6 +173,22 @@ struct MonthPageView: View {
             return
         }
         chargingDay = dropState.day(atWindowPoint: windowPoint)?.day
+    }
+
+    /// 이 달에 보이는 남은 할일과, 그 할일이 걸친 날(오늘까지).
+    private func pendingMarks(in visibleDays: ClosedRange<LocalDate>) -> (ids: Set<UUID>, days: Set<LocalDate>) {
+        var ids = Set<UUID>()
+        var days = Set<LocalDate>()
+        for item in items where item.pendingState(on: today) != nil {
+            guard let entry = item.calendarEntry() else { continue }
+            ids.insert(item.id)
+            let first = max(entry.startDay, visibleDays.lowerBound)
+            let last = min(entry.endDay, today, visibleDays.upperBound)
+            if first <= last {
+                days.formUnion(first...last)
+            }
+        }
+        return (ids, days)
     }
 
     /// 보이는 날짜의 공휴일, 개인 휴일, 생일. 반복 할일은 달력에 보이지 않는다(반복 탭에서만 다룬다).

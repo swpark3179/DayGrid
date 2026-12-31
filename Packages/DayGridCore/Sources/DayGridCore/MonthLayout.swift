@@ -20,6 +20,8 @@ public struct MonthGrid: Sendable, Equatable {
         public let isInMonth: Bool
         /// 이 날에 걸쳐 있지만 공간이 없어 숨긴 일정 수. 0보다 크면 마지막 줄에 "+N"을 그린다.
         public let hiddenCount: Int
+        /// 숨긴 일정 가운데 먼저 보여야 하는 것(`make(…, priorityIDs:)`)의 수. 0보다 크면 "+N"을 강조한다.
+        public let hiddenPriorityCount: Int
 
         public var id: LocalDate { date }
     }
@@ -99,6 +101,7 @@ public enum MonthLayout {
     ///
     /// - 일정은 주 단위 조각으로 잘린다.
     /// - 조각은 시작 열 → 긴 것 → 막대 → 시작 시각 → id 순으로, 걸친 열이 모두 빈 가장 낮은 레인에 놓인다.
+    ///   `priorityIDs`(오늘까지 남은 할일)는 시작 열과 상관없이 가장 먼저 놓아 위 레인을 차지하게 한다.
     ///   취소선을 그은 일정(`CalendarEntry.isCancelled`)은 다른 일정을 모두 놓은 뒤에 놓는다.
     ///   남은 줄에만 들어가므로, 칸이 모자라면 취소한 일정이 먼저 "+N"으로 숨는다.
     /// - 보이는 줄이 `maxVisibleLanes`(L)개일 때, 레인 L 이상 조각이 걸친 날은 "넘친 날"이다.
@@ -108,14 +111,15 @@ public enum MonthLayout {
         month: LocalDate,
         firstWeekday: Int = 1,
         entries: [CalendarEntry],
-        maxVisibleLanes: Int
+        maxVisibleLanes: Int,
+        priorityIDs: Set<UUID> = []
     ) -> MonthGrid {
         let range = visibleDays(of: month, firstWeekday: firstWeekday)
         let laneLimit = max(1, maxVisibleLanes)
         let relevant = entries.filter { $0.startDay <= range.upperBound && $0.endDay >= range.lowerBound }
 
         let weeks = stride(from: range.lowerBound, through: range.upperBound, by: 7).map { weekStart in
-            makeWeek(starting: weekStart, month: month, entries: relevant, laneLimit: laneLimit)
+            makeWeek(starting: weekStart, month: month, entries: relevant, laneLimit: laneLimit, priorityIDs: priorityIDs)
         }
         return MonthGrid(firstDayOfMonth: month.firstDayOfMonth, weeks: weeks)
     }
@@ -124,7 +128,8 @@ public enum MonthLayout {
         starting weekStart: LocalDate,
         month: LocalDate,
         entries: [CalendarEntry],
-        laneLimit: Int
+        laneLimit: Int,
+        priorityIDs: Set<UUID>
     ) -> MonthGrid.Week {
         let weekEnd = weekStart.adding(days: 6)
 
@@ -135,6 +140,7 @@ public enum MonthLayout {
                 let last = min(entry.endDay, weekEnd)
                 return Piece(
                     entry: entry,
+                    isPriority: priorityIDs.contains(entry.id),
                     startColumn: weekStart.days(until: first),
                     length: first.days(until: last) + 1,
                     continuesFromPreviousWeek: entry.startDay < weekStart,
@@ -180,9 +186,13 @@ public enum MonthLayout {
         }
         let visible = placed.filter(isVisible)
         var hiddenCounts = Array(repeating: 0, count: 7)
+        var hiddenPriorityCounts = Array(repeating: 0, count: 7)
         for segment in placed where !isVisible(segment) {
             for column in segment.columns {
                 hiddenCounts[column] += 1
+                if priorityIDs.contains(segment.entryID) {
+                    hiddenPriorityCounts[column] += 1
+                }
             }
         }
 
@@ -191,7 +201,8 @@ public enum MonthLayout {
             return MonthGrid.Day(
                 date: date,
                 isInMonth: date.year == month.year && date.month == month.month,
-                hiddenCount: hiddenCounts[offset]
+                hiddenCount: hiddenCounts[offset],
+                hiddenPriorityCount: hiddenPriorityCounts[offset]
             )
         }
         return MonthGrid.Week(days: days, segments: visible)
@@ -199,12 +210,14 @@ public enum MonthLayout {
 
     private struct Piece {
         let entry: CalendarEntry
+        let isPriority: Bool
         let startColumn: Int
         let length: Int
         let continuesFromPreviousWeek: Bool
         let continuesToNextWeek: Bool
 
         static func placementOrder(_ a: Piece, _ b: Piece) -> Bool {
+            if a.isPriority != b.isPriority { return a.isPriority }
             if a.entry.isCancelled != b.entry.isCancelled { return !a.entry.isCancelled }
             if a.startColumn != b.startColumn { return a.startColumn < b.startColumn }
             if a.length != b.length { return a.length > b.length }

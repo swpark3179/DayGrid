@@ -29,6 +29,7 @@ struct DayDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(HolidayService.self) private var holidayService
+    @Environment(AppClock.self) private var clock
     @Query private var items: [Item]
     @Query private var personalHolidays: [PersonalHoliday]
     @Query(sort: \Person.name) private var people: [Person]
@@ -50,6 +51,9 @@ struct DayDetailView: View {
     @State private var toast = UndoToastState()
     /// 옮기기 팁을 보일지(`MoveItemTip.shouldDisplayUpdates`). 숨긴 팁이 빈 행으로 남지 않게 따로 둔다.
     @State private var showsMoveTip = false
+    /// "할일" 묶음을 맨 위에 둘지. 남은 할일이 한 번이라도 보였으면 시트를 닫을 때까지 그대로 둔다
+    /// (마지막 것을 체크하는 순간 묶음이 아래로 튀지 않게).
+    @State private var putsTasksFirst = false
 
     init(date: LocalDate, onMovedToInbox: (() -> Void)? = nil) {
         self.date = date
@@ -62,6 +66,7 @@ struct DayDetailView: View {
         let itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let isTimeline = style == .timeline
         let agenda = DayAgenda.make(on: date, inputs: items.compactMap(\.agendaInput), separatingTimed: isTimeline)
+        let hasPendingTask = agenda.tasks.contains { itemsByID[$0.id]?.pendingState(on: clock.today) != nil }
 
         NavigationStack {
             List {
@@ -69,6 +74,10 @@ struct DayDetailView: View {
                     TipView(MoveItemTip())
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
+                }
+                // 오늘까지 남은 할일이 있으면 맨 위에 둔다. 아래쪽에 있으면 중간 높이의 시트에서 보이지 않을 수 있다.
+                if putsTasksFirst {
+                    section("할일", rows: agenda.tasks, itemsByID: itemsByID)
                 }
                 specialDaysSection
                 if isTimeline {
@@ -85,7 +94,14 @@ struct DayDetailView: View {
                 if !isTimeline {
                     section("시간", rows: agenda.timed, itemsByID: itemsByID)
                 }
-                section("할일", rows: agenda.tasks, itemsByID: itemsByID)
+                if !putsTasksFirst {
+                    section("할일", rows: agenda.tasks, itemsByID: itemsByID)
+                }
+            }
+            .onChange(of: hasPendingTask, initial: true) { _, hasPendingTask in
+                if hasPendingTask {
+                    putsTasksFirst = true
+                }
             }
             .accessibilityIdentifier("dayDetail.list")
             .navigationTitle(date.koreanMonthDayWeekdayText)
@@ -136,6 +152,7 @@ struct DayDetailView: View {
         return Section("타임라인") {
             DayTimelineView(
                 date: date,
+                today: clock.today,
                 timeline: timeline,
                 itemsByID: itemsByID,
                 rowsByID: Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
@@ -181,7 +198,7 @@ struct DayDetailView: View {
             Section(title) {
                 ForEach(rows) { row in
                     if let item = itemsByID[row.id] {
-                        AgendaRowView(item: item, row: row) { timeText in
+                        AgendaRowView(item: item, row: row, pendingState: item.pendingState(on: clock.today)) { timeText in
                             readingItem = ReaderSelection(item: item, timeText: timeText)
                         }
                             .contentShape(Rectangle())
@@ -361,15 +378,22 @@ private struct SpecialDayRow: View {
 private struct AgendaRowView: View {
     let item: Item
     let row: DayAgenda.Row
+    /// 오늘까지 남은 할일이면 빨간 체크박스와 문구("2일 지남")로 강조한다.
+    let pendingState: PendingTasks.State?
     let onShowBody: (String) -> Void
 
     var body: some View {
         let timeText = ItemTimeText.describe(item, row: row)
         HStack(spacing: 12) {
-            ItemMarker(item: item)
+            ItemMarker(item: item, isPending: pendingState != nil)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .itemTitleStyle(item)
+                if let pendingState {
+                    Text(pendingState.koreanText)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(DayStyle.pendingTaskColor)
+                }
                 Text(timeText)
                     .font(.caption)
                     .foregroundStyle(.secondary)

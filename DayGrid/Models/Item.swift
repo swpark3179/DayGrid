@@ -209,6 +209,34 @@ extension Item {
         }
     }
 
+    /// 시작일을 `day`로 옮긴다. 모양(종일 일수, 시각과 길이)은 그대로다. 남은 할일 목록의 "오늘로", "내일로"가 쓴다.
+    func postpone(to day: LocalDate, timeZone: TimeZone = .current) {
+        guard let entry = calendarEntry(in: timeZone) else { return }
+        move(byDays: entry.startDay.days(until: day), timeZone: timeZone)
+    }
+
+    /// 오늘까지 남은 할일인지(지난 할일, 오늘 할일). 앱 아이콘 배지와 같은 기준이다(Core `PendingTasks`).
+    func pendingState(on today: LocalDate, timeZone: TimeZone = .current) -> PendingTasks.State? {
+        guard isTask, !isCompleted, !isCancelled, let entry = calendarEntry(in: timeZone) else { return nil }
+        return PendingTasks.state(of: entry, today: today)
+    }
+
+    /// `items` 가운데 오늘까지 남은 할일. 보통 `undoneDatedTaskPredicate`로 찾은 것을 넘긴다.
+    /// 막 체크한 것이 조회 결과에 남아 있어도 빠지도록 완료를 한 번 더 거른다.
+    static func pendingTasks(in items: [Item], on today: LocalDate, timeZone: TimeZone = .current) -> PendingTasks {
+        PendingTasks.make(
+            entries: items.filter { !$0.isCompleted }.compactMap { $0.calendarEntry(in: timeZone) },
+            today: today
+        )
+    }
+
+    /// 날짜가 있고 끝내지도 취소선을 긋지도 않은 할일. 앱 아이콘 배지, 달력 배너, 남은 할일 목록이 같이 쓴다.
+    static var undoneDatedTaskPredicate: Predicate<Item> {
+        #Predicate<Item> { item in
+            item.isTask == true && item.completedAt == nil && item.cancelledAt == nil && item.startDayKey > 0
+        }
+    }
+
     /// 날짜가 없는 항목("나중에" 목록).
     static var inboxPredicate: Predicate<Item> {
         #Predicate<Item> { item in
