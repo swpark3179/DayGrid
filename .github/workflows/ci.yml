@@ -21,6 +21,22 @@ jobs:
       - run: swift --version
       - run: swift test --package-path Packages/DayGridCore
 
+  server:
+    name: MCP server tests (Deno)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check
+        working-directory: supabase/tests
+        run: deno check --frozen ../functions/daygrid/index.ts *_test.ts
+      - name: Test
+        working-directory: supabase/tests
+        run: deno test --frozen --parallel --allow-read --allow-env --allow-net --allow-write
+
   app-ios:
     name: App build, tests & screenshots (iOS Simulator)
     runs-on: macos-26

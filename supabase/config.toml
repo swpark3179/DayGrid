@@ -1,0 +1,6 @@
+# DayGrid 중계 서버(docs/MCP.md). Edge Function 하나와 표 네 개만 쓴다.
+project_id = "daygrid"
+
+[functions.daygrid]
+# 게이트웨이의 JWT 확인 대신 함수가 직접 키를 확인한다(auth.ts).
+verify_jwt = false
