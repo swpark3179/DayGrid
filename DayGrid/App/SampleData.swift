@@ -95,6 +95,22 @@ enum SampleData {
         try context.save()
     }
 
+    /// 오늘까지 남은 할일(`-UITestPendingTasks`): 지난 종일 할일, 지난 시간 할일, 오늘 할일. 오늘 칸에는 일정 셋이 이미 있다.
+    static func insertPendingTasks(into context: ModelContext, today: LocalDate, timeZone: TimeZone = .current) throws {
+        let categories = try context.fetch(FetchDescriptor<ItemCategory>())
+        func task(_ title: String, _ categoryName: String) -> Item {
+            let item = Item(title: title, isTask: true, category: categories.first { $0.name == categoryName })
+            context.insert(item)
+            return item
+        }
+
+        task("서류 제출", "업무").scheduleAllDay(from: today.adding(days: -2), through: today.adding(days: -2)) // 10/17
+        let call = today.adding(days: -1).date(hour: 15, in: timeZone)
+        task("병원 전화", "건강").scheduleTimed(start: call, end: call.addingTimeInterval(1800), timeZone: timeZone) // 10/18
+        task("장보기", "개인").scheduleAllDay(from: today, through: today)                                      // 10/19 (오늘)
+        try context.save()
+    }
+
     /// 본문 미리보기 스크린샷용: 제목, 표, HTML, 체크리스트, 링크가 들어 있다.
     private static let tripBody = """
         # 부산 출장

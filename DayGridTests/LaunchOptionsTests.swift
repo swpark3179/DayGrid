@@ -32,6 +32,11 @@ struct LaunchOptionsTests {
         #expect(!LaunchOptions(arguments: ["DayGrid"]).showsTips)
     }
 
+    @Test func pendingTasksAreSeededOnlyWhenAsked() {
+        #expect(!LaunchOptions(arguments: ["DayGrid", "-UITestSeedData"]).seedsPendingTasks)
+        #expect(LaunchOptions(arguments: ["DayGrid", "-UITestSeedData", "-UITestPendingTasks"]).seedsPendingTasks)
+    }
+
     @Test func toastsStayLongerInUITests() {
         #expect(!LaunchOptions(arguments: ["DayGrid"]).keepsToastsLonger)
         #expect(LaunchOptions(arguments: ["DayGrid", "-UITestSeedData"]).keepsToastsLonger)

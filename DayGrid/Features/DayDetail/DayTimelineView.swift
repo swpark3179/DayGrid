@@ -9,6 +9,7 @@ import SwiftUI
 /// - 블록을 누르면 편집, 꾹 누르면 `menu`가 나온다.
 struct DayTimelineView<Menu: View>: View {
     let date: LocalDate
+    let today: LocalDate
     let timeline: DayTimeline
     let itemsByID: [UUID: Item]
     let rowsByID: [UUID: DayAgenda.Row]
@@ -63,7 +64,12 @@ struct DayTimelineView<Menu: View>: View {
                         let top = y(block.startMinute, height)
                         // 이어지는 블록 사이에 1pt 틈을 둔다.
                         let blockHeight = max(0, y(block.endMinute, height) - top - 1)
-                        TimelineBlockView(item: item, timeText: timeText, height: blockHeight) {
+                        TimelineBlockView(
+                            item: item,
+                            timeText: timeText,
+                            height: blockHeight,
+                            isPending: item.pendingState(on: today) != nil
+                        ) {
                             onShowBody(item, timeText)
                         }
                         .frame(width: max(0, columnWidth - 2), height: blockHeight)
@@ -107,11 +113,13 @@ private enum TimelineMetrics {
 
 /// 타임라인의 일정 한 칸. 카테고리 색을 옅게 깔고 왼쪽에 색 막대를 둔다.
 /// 할일이면 체크박스, 본문이 있으면 오른쪽 위에 본문 버튼이 있다.
+/// 오늘까지 남은 할일은 빨간 테두리를 두른다.
 /// 취소선을 그은(보류·취소한) 일정은 색을 더 옅게 깔고 제목에 줄을 긋는다.
 private struct TimelineBlockView: View {
     let item: Item
     let timeText: String
     let height: CGFloat
+    let isPending: Bool
     let onShowBody: () -> Void
 
     var body: some View {
@@ -119,7 +127,7 @@ private struct TimelineBlockView: View {
             .opacity(item.isCancelled ? 0.4 : 1)
         HStack(alignment: .top, spacing: 4) {
             if item.isTask {
-                ItemMarker(item: item, compact: true)
+                ItemMarker(item: item, compact: true, isPending: isPending)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title)
@@ -160,6 +168,12 @@ private struct TimelineBlockView: View {
                 .frame(width: 3)
         }
         .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay {
+            if isPending {
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(DayStyle.pendingTaskColor, lineWidth: 1.5)
+            }
+        }
         .contentShape(RoundedRectangle(cornerRadius: 6))
     }
 }

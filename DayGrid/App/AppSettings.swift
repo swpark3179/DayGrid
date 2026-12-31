@@ -1,3 +1,4 @@
+import DayGridCore
 import UIKit
 
 /// `@AppStorage` 키.
@@ -19,6 +20,15 @@ enum AppSettings {
     static let workdayEndMinuteKey = "workdayEndMinute"
     static let defaultWorkdayStartMinute = 9 * 60
     static let defaultWorkdayEndMinute = 18 * 60
+
+    /// 남은 할일 창을 마지막으로 띄운 날(yyyymmdd, 없으면 0). UI 테스트는 실행 인자 `-pendingSheetShownDay 0`으로 창을 띄우고,
+    /// 고정한 오늘(`20261019`)을 넘겨 띄우지 않는다.
+    static let pendingSheetShownDayKey = "pendingSheetShownDay"
+
+    /// 남은 할일 창을 저절로 띄울지. 남은 할일이 있고 그날 아직 띄우지 않았을 때만 띄운다(사용자 결정: 하루 한 번).
+    static func showsPendingSheet(pendingCount: Int, today: LocalDate, shownDayKey: Int) -> Bool {
+        pendingCount > 0 && shownDayKey != today.yyyymmdd
+    }
 
     static func birthdayReminderDays(_ value: Int) -> [Int] {
         switch value {

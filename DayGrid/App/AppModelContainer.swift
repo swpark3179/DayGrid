@@ -37,7 +37,11 @@ enum AppModelContainer {
             }
             try DefaultCategories.insertIfNeeded(into: container.mainContext)
             if options.seedSampleData {
-                try SampleData.insert(into: container.mainContext, today: options.fixedToday ?? LocalDate.today())
+                let today = options.fixedToday ?? LocalDate.today()
+                try SampleData.insert(into: container.mainContext, today: today)
+                if options.seedsPendingTasks {
+                    try SampleData.insertPendingTasks(into: container.mainContext, today: today)
+                }
             }
             DuplicateMerger.mergeAll(in: container.mainContext)
             CloudSyncMonitor.shared.container = container

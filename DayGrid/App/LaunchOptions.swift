@@ -5,6 +5,7 @@ import DayGridCore
 /// - `-UITestFixedToday yyyy-MM-dd`: 오늘 날짜를 고정한다.
 /// - `-UITestSeedData`: 메모리 전용 저장소에 샘플 데이터를 넣고 시작한다.
 /// - `-UITestQuickAction addTask`: 홈 화면 퀵 액션으로 연 것처럼 시작한다.
+/// - `-UITestPendingTasks`: 샘플 데이터에 오늘까지 남은 할일(지난 것 2개, 오늘 1개)을 더한다. 보통은 날짜가 있는 할일이 없다.
 /// - `-UITestShowTips`: 꾹 누르기 안내 팁(TipKit)을 보인다. 테스트 실행에서는 보통 숨긴다(`hidesTips`).
 ///
 /// 다크 모드는 설정 키를 인자 도메인으로 넘긴다(`-appearance dark`, `AppSettings.appearanceKey`).
@@ -17,6 +18,7 @@ struct LaunchOptions: Equatable {
     var quickAction: QuickAction?
     var isUnitTestHost = false
     var showsTips = false
+    var seedsPendingTasks = false
 
     /// iCloud(CloudKit)에 연결된 저장소를 쓸지
     var usesCloudSync: Bool { !seedSampleData && !isUnitTestHost }
@@ -34,6 +36,7 @@ struct LaunchOptions: Equatable {
         seedSampleData = arguments.contains("-UITestSeedData")
         quickAction = Self.value(after: "-UITestQuickAction", in: arguments).flatMap { QuickAction(rawValue: $0) }
         showsTips = arguments.contains("-UITestShowTips")
+        seedsPendingTasks = arguments.contains("-UITestPendingTasks")
     }
 
     private static func value(after flag: String, in arguments: [String]) -> String? {

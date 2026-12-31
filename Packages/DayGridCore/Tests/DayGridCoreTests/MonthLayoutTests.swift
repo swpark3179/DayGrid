@@ -45,6 +45,10 @@ private extension MonthGrid.Week {
     func hiddenCount(on date: LocalDate) -> Int {
         days.first { $0.date == date }!.hiddenCount
     }
+
+    func hiddenPriorityCount(on date: LocalDate) -> Int {
+        days.first { $0.date == date }!.hiddenPriorityCount
+    }
 }
 
 @Suite("MonthLayout 주 구성")
@@ -285,6 +289,36 @@ struct MonthLayoutOverflowTests {
         #expect(roomy.segment(1)?.lane == 2)
         #expect(roomy.segment(2)?.lane == 3)
         #expect(roomy.hiddenCount(on: date) == 0)
+    }
+
+    @Test func priorityEntriesTakeTheTopLanes() {
+        // 10/19(월): 앞에서 이어지는 종일 일정 둘과 오후 할일. 보이는 줄 2개.
+        let date = day(2026, 10, 19)
+        let entries = [
+            allDay(1, day(2026, 10, 18), day(2026, 10, 20)),
+            allDay(2, day(2026, 10, 18), day(2026, 10, 20)),
+            chip(3, date, minute: 15 * 60),
+        ]
+        let plain = MonthLayout.make(month: date, entries: entries, maxVisibleLanes: 2).week(containing: date)
+        #expect(plain.segment(3) == nil, "우선하지 않으면 할일이 숨는다")
+        #expect(plain.hiddenPriorityCount(on: date) == 0)
+
+        let week = MonthLayout.make(month: date, entries: entries, maxVisibleLanes: 2, priorityIDs: [uuid(3)]).week(containing: date)
+        #expect(week.segment(3)?.lane == 0)
+        #expect(week.hiddenCount(on: date) == 2)
+        #expect(week.hiddenPriorityCount(on: date) == 0)
+    }
+
+    @Test func hiddenPriorityEntriesAreCounted() {
+        // 남은 할일이 보이는 줄보다 많으면 숨긴 수에 표시가 남는다.
+        let date = day(2026, 10, 19)
+        let entries = [chip(1, date, minute: 540), chip(2, date, minute: 600), chip(3, date, minute: 660), timedEvent(4, date, minute: 480)]
+        let ids = Set([uuid(1), uuid(2), uuid(3)])
+        let week = MonthLayout.make(month: date, entries: entries, maxVisibleLanes: 2, priorityIDs: ids).week(containing: date)
+        #expect(week.segments.map(\.entryID) == [uuid(1)])
+        #expect(week.hiddenCount(on: date) == 3)
+        #expect(week.hiddenPriorityCount(on: date) == 2)
+        #expect(week.hiddenPriorityCount(on: day(2026, 10, 20)) == 0)
     }
 
     @Test func nonPositiveLaneLimitActsLikeOne() {

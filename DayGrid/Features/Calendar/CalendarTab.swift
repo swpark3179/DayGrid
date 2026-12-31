@@ -6,6 +6,10 @@ import TipKit
 /// 첫 화면. 좌우로 넘기는 월간 달력.
 struct CalendarTab: View {
     let today: LocalDate
+    /// 오늘까지 남은 할일. 있으면 머리 줄 아래에 배너를 고정한다.
+    var pendingTasks: PendingTasks
+    /// 배너를 누르면 부른다. RootView가 남은 할일 목록을 연다.
+    var onShowPendingTasks: () -> Void
     /// 값이 들어오면 그 달로 넘기고 하루 상세를 연다(알림을 눌렀을 때).
     @Binding var dayToOpen: LocalDate?
     /// 값이 들어오면 그 달로 넘긴다("나중에" 항목을 달력에 넣었을 때).
@@ -35,11 +39,15 @@ struct CalendarTab: View {
 
     init(
         today: LocalDate,
+        pendingTasks: PendingTasks,
+        onShowPendingTasks: @escaping () -> Void,
         dayToOpen: Binding<LocalDate?> = .constant(nil),
         monthToShow: Binding<LocalDate?> = .constant(nil),
         onShowInbox: @escaping () -> Void = {}
     ) {
         self.today = today
+        self.pendingTasks = pendingTasks
+        self.onShowPendingTasks = onShowPendingTasks
         _dayToOpen = dayToOpen
         _monthToShow = monthToShow
         self.onShowInbox = onShowInbox
@@ -50,6 +58,9 @@ struct CalendarTab: View {
         NavigationStack {
             VStack(spacing: 0) {
                 header
+                if !pendingTasks.isEmpty {
+                    PendingTaskBanner(pendingTasks: pendingTasks, onShow: onShowPendingTasks)
+                }
                 upcomingBirthdayBanner
                 // 꾹 눌러 기간 만들기는 보이지 않는 동작이라 처음 한 번 알려 준다. 격자 밖에 둔다.
                 if showsRangeTip {
@@ -277,6 +288,8 @@ enum DayStyle {
     static let publicHolidayColor = Color.red
     /// 개인 휴일 숫자와 이름(사용자 결정: 공휴일과 구별되는 주황)
     static let personalHolidayColor = Color.orange
+    /// 오늘까지 남은 할일의 강조(배너, 테두리, ○, 점). 휴일은 글자 색, 남은 할일은 테두리와 점이라 구별된다.
+    static let pendingTaskColor = Color.red
 
     /// 날짜 숫자 색: 공휴일 빨강 → 개인 휴일 주황 → 요일 색
     static func numberColor(for date: LocalDate, mark: DayMark?) -> Color {

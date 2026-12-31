@@ -8,6 +8,10 @@ struct WeekRowView: View {
     let laneLimit: Int
     let itemsByID: [UUID: Item]
     var marks: [LocalDate: DayMark] = [:]
+    /// 오늘까지 남은 할일(`PendingTasks`). 빨간 테두리와 ○로 그린다.
+    var pendingIDs: Set<UUID> = []
+    /// 남은 할일이 걸친 날(오늘까지). 숫자에 빨간 점을 붙인다.
+    var pendingDays: Set<LocalDate> = []
     /// 강조할 날짜(꾹 눌러 고르는 기간, "나중에" 항목을 놓으려는 날). 주 안에서 이어진 둥근 띠 하나로 그린다.
     var highlighted: ClosedRange<LocalDate>?
     /// 꾹 누르는 중인 날짜. 기간 고르기가 시작될 때까지 숫자 둘레에 링이 찬다.
@@ -44,7 +48,13 @@ struct WeekRowView: View {
 
                 HStack(spacing: 0) {
                     ForEach(week.days) { day in
-                        DayNumberView(day: day, isToday: day.date == today, mark: marks[day.date], isCharging: day.date == charging)
+                        DayNumberView(
+                            day: day,
+                            isToday: day.date == today,
+                            mark: marks[day.date],
+                            hasPendingTask: pendingDays.contains(day.date),
+                            isCharging: day.date == charging
+                        )
                             .frame(width: columnWidth, height: geometry.size.height, alignment: .top)
                     }
                 }
@@ -53,7 +63,7 @@ struct WeekRowView: View {
                     if let item = itemsByID[segment.entryID] {
                         let leadingInset: CGFloat = segment.continuesFromPreviousWeek ? 0 : 2
                         let trailingInset: CGFloat = segment.continuesToNextWeek ? 0 : 2
-                        EntryView(segment: segment, item: item)
+                        EntryView(segment: segment, item: item, isPending: pendingIDs.contains(segment.entryID))
                             .modifier(LandingPop(token: landing?.itemID == segment.entryID ? landing?.id : nil))
                             .frame(
                                 width: max(0, CGFloat(segment.length) * columnWidth - leadingInset - trailingInset),
@@ -71,7 +81,8 @@ struct WeekRowView: View {
                     if hiddenCount > 0 {
                         Text("+\(hiddenCount)")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(.secondary)
+                            // 남은 할일이 숨은 칸이면 수를 빨갛게 쓴다.
+                            .foregroundStyle(week.days[column].hiddenPriorityCount > 0 ? DayStyle.pendingTaskColor : Color.secondary)
                             .padding(.leading, 4)
                             .frame(width: max(0, columnWidth - 4), height: Self.laneHeight, alignment: .leading)
                             .offset(
@@ -92,7 +103,12 @@ struct WeekRowView: View {
                 // 맨 위에 날짜별 접근성 요소를 깐다. 탭과 꾹 누르기는 달력 페이지의 `RangePressGesture` 하나가 받는다.
                 HStack(spacing: 0) {
                     ForEach(week.days) { day in
-                        DayHitTarget(date: day.date, mark: marks[day.date], onSelect: onSelectDay)
+                        DayHitTarget(
+                            date: day.date,
+                            mark: marks[day.date],
+                            hasPendingTask: pendingDays.contains(day.date),
+                            onSelect: onSelectDay
+                        )
                             .frame(width: columnWidth, height: geometry.size.height)
                     }
                 }
@@ -111,6 +127,7 @@ struct WeekRowView: View {
 private struct DayHitTarget: View {
     let date: LocalDate
     let mark: DayMark?
+    let hasPendingTask: Bool
     let onSelect: (LocalDate) -> Void
 
     var body: some View {
@@ -125,16 +142,19 @@ private struct DayHitTarget: View {
     }
 
     private var accessibilityText: String {
-        guard let spoken = mark?.spokenDescription else { return date.koreanMonthDayWeekdayText }
-        return "\(date.koreanMonthDayWeekdayText), \(spoken)"
+        [date.koreanMonthDayWeekdayText, mark?.spokenDescription, hasPendingTask ? "남은 할일 있음" : nil]
+            .compactMap { $0 }
+            .joined(separator: ", ")
     }
 }
 
 /// 날짜 숫자. 공휴일이면 빨갛게, 개인 휴일이면 주황으로 하고, 옆에 이름이나 🎂를 작게 붙인다.
+/// 오늘까지 남은 할일이 있는 날은 숫자 오른쪽 위에 빨간 점을 붙인다.
 private struct DayNumberView: View {
     let day: MonthGrid.Day
     let isToday: Bool
     let mark: DayMark?
+    var hasPendingTask = false
     var isCharging = false
 
     var body: some View {
@@ -151,6 +171,17 @@ private struct DayNumberView: View {
                 .overlay {
                     if isCharging {
                         PressChargeRing()
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if hasPendingTask {
+                        // 오늘의 색 원이나 휴일의 빨간 숫자와 붙어 보이지 않게 배경색 테두리를 두른다.
+                        Circle()
+                            .fill(DayStyle.pendingTaskColor)
+                            .frame(width: 7, height: 7)
+                            .padding(1.5)
+                            .background(Color(uiColor: .systemBackground), in: Circle())
+                            .offset(x: 2, y: -1)
                     }
                 }
             if let label = mark?.calendarLabel {
@@ -183,12 +214,51 @@ private struct DayNumberView: View {
 }
 
 /// 일정 조각 하나. 막대는 카테고리 색으로 채우고, 칩은 색 점과 제목만 그린다.
+/// 오늘까지 남은 할일은 막대든 칩이든 빨간 테두리를 두르고 앞에 ○를 붙인다. 카테고리 색은 옅게 깐다(사용자 결정 2026-12-31).
 /// 취소선을 그은(보류·취소한) 일정은 기록으로 남기되 흐리게 그린다. 막대는 색을 옅게 깔고 회색 글자에 줄을 긋는다.
 private struct EntryView: View {
     let segment: MonthGrid.Segment
     let item: Item
+    var isPending = false
 
     var body: some View {
+        if isPending {
+            pendingTask
+        } else {
+            entry
+        }
+    }
+
+    private var pendingTask: some View {
+        HStack(spacing: 2) {
+            Image(systemName: "circle")
+                .font(.system(size: 8, weight: .heavy))
+                .foregroundStyle(DayStyle.pendingTaskColor)
+                .accessibilityHidden(true)
+            Text(item.title)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .lineLimit(1)
+                .accessibilityValue(Text(verbatim: "남은 할일"))
+        }
+        .padding(.horizontal, 3)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(barShape.fill(color.opacity(0.22)))
+        .overlay(barShape.strokeBorder(DayStyle.pendingTaskColor, lineWidth: 1.5))
+    }
+
+    /// 앞뒤 주로 이어지는 쪽은 모서리를 평평하게 둔다.
+    private var barShape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(
+            topLeadingRadius: segment.continuesFromPreviousWeek ? 0 : 4,
+            bottomLeadingRadius: segment.continuesFromPreviousWeek ? 0 : 4,
+            bottomTrailingRadius: segment.continuesToNextWeek ? 0 : 4,
+            topTrailingRadius: segment.continuesToNextWeek ? 0 : 4
+        )
+    }
+
+    @ViewBuilder
+    private var entry: some View {
         switch segment.style {
         case .bar:
             Text(item.title)
@@ -199,15 +269,7 @@ private struct EntryView: View {
                 .lineLimit(1)
                 .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .background(
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: segment.continuesFromPreviousWeek ? 0 : 4,
-                        bottomLeadingRadius: segment.continuesFromPreviousWeek ? 0 : 4,
-                        bottomTrailingRadius: segment.continuesToNextWeek ? 0 : 4,
-                        topTrailingRadius: segment.continuesToNextWeek ? 0 : 4
-                    )
-                    .fill(item.isCancelled ? color.opacity(0.25) : color)
-                )
+                .background(barShape.fill(item.isCancelled ? color.opacity(0.25) : color))
         case .chip:
             HStack(spacing: 3) {
                 Circle()
