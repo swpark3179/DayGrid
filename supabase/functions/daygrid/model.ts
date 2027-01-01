@@ -83,7 +83,7 @@ export function apply(command: Command, item: MirrorItem | null, topInboxOrder: 
       hint: null,
       completed_at: null,
       cancelled_at: null,
-      inbox_order: topInboxOrder,
+      inbox_order: command.payload.schedule ? 0 : topInboxOrder,
     };
   }
   if (!item) return null;
@@ -95,7 +95,8 @@ export function apply(command: Command, item: MirrorItem | null, topInboxOrder: 
     }
     case "reschedule": {
       const { schedule } = command.payload;
-      if (schedule) return { ...item, schedule };
+      // 모양(hint)은 "나중에" 항목에만 둔다. 날짜가 있으면 지금 일정에서 구한다(hintOf).
+      if (schedule) return { ...item, schedule, hint: null };
       if (!item.schedule) return item;
       return { ...item, schedule: null, hint: hintOf(item.schedule), inbox_order: topInboxOrder };
     }

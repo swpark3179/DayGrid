@@ -87,6 +87,7 @@ final class CloudSyncMonitor {
             DuplicateMerger.mergeAll(in: context)
             NotificationScheduler.shared.scheduleSync(after: .zero)
             WidgetSnapshotWriter.shared.scheduleWrite(after: .zero)
+            RemoteSyncService.shared.scheduleSync()
         }
     }
 

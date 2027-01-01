@@ -31,6 +31,7 @@ const INSTRUCTIONS = `DayGrid is the user's personal calendar and to-do app on t
 
 - The app holds the original data. This server holds a copy from the last sync plus changes waiting for the app. Every result has "sync". If last_synced_at is old or null, say that the data may be out of date.
 - A change made here reaches the iPhone (calendar, notifications, badge) when the app syncs, usually the next time the user opens it. Tell the user so when a reminder is due soon.
+- The copy covers 90 days back to one year ahead, all unfinished past tasks and the whole "나중에" list. Outside that range an empty result does not mean there is nothing; say that you cannot see it.
 - "event" is a calendar entry; "task" has a checkbox. An item with no date is in the "나중에" (Later) list.
 - Dates are yyyy-MM-dd and times HH:mm in the user's time zone. Use "today" from the result, not your own clock.
 - Nothing can be deleted here. To call off or put an item on hold, set its status to cancelled (it is struck through).

@@ -21,6 +21,8 @@ struct DayGridApp: App {
         }
         NotificationScheduler.shared.container = modelContainer
         WidgetSnapshotWriter.shared.container = modelContainer
+        RemoteSyncService.shared.container = modelContainer
+        RemoteSyncService.shared.isAllowed = options.usesCloudSync
         UndoToastState.usesUITestDuration = options.keepsToastsLonger
         Self.configureTips(options)
     }
@@ -45,10 +47,13 @@ struct DayGridApp: App {
                 .background(WindowAppearance(appearance: appearance))
         }
         .modelContainer(modelContainer)
-        // 하루 한 번 알림을 다시 맞춘다(앞으로 30일치만 예약해 두므로).
+        // 하루 한 번 알림을 다시 맞춘다(앞으로 30일치만 예약해 두므로). Claude를 연결했으면 더 자주 돈다.
         .backgroundTask(.appRefresh(NotificationScheduler.refreshTaskID)) {
-            await NotificationScheduler.shared.sync()
+            // 통신하다 시간이 다 되어도 다음 번이 예약돼 있도록 먼저 부탁한다.
             await NotificationScheduler.shared.scheduleBackgroundRefresh()
+            // Claude가 넣은 일정의 알림까지 예약되도록 알림보다 먼저 한다.
+            await RemoteSyncService.shared.sync()
+            await NotificationScheduler.shared.sync()
         }
     }
 }
