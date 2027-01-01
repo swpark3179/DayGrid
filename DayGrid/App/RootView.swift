@@ -79,6 +79,7 @@ struct RootView: View {
         }
         .task {
             WidgetSnapshotWriter.shared.write()
+            Task { await RemoteSyncService.shared.sync() }
             await holidays.refreshIfNeeded()
             await NotificationScheduler.shared.sync()
         }
@@ -89,17 +90,20 @@ struct RootView: View {
                 Task { await holidays.refreshIfNeeded() }
                 NotificationScheduler.shared.scheduleSync(after: .zero)
                 WidgetSnapshotWriter.shared.write()
+                Task { await RemoteSyncService.shared.sync() }
             case .background:
                 openedAtDestination = false
                 NotificationScheduler.shared.scheduleBackgroundRefresh()
+                RemoteSyncService.shared.syncBeforeSuspending()
             default:
                 break
             }
         }
-        // 일정·생일·반복 할일이 바뀌면 알림을 다시 맞춘다.
+        // 일정·생일·반복 할일이 바뀌면 알림, 위젯, Claude에 올린 사본을 다시 맞춘다.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: DispatchQueue.main)) { _ in
             NotificationScheduler.shared.scheduleSync()
             WidgetSnapshotWriter.shared.scheduleWrite()
+            RemoteSyncService.shared.scheduleSync()
         }
         // 잠금화면 위젯을 누르면 반복 탭을 연다.
         .onOpenURL { url in

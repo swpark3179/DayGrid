@@ -192,6 +192,12 @@ struct SettingsTab: View {
                     copiedSyncReport = report
                 }
             }
+            NavigationLink {
+                RemoteSyncView()
+            } label: {
+                LabeledContent("Claude 연결 (MCP 서버)", value: RemoteSyncService.shared.isEnabled ? "켜짐" : "꺼짐")
+            }
+            .accessibilityIdentifier("settings.remote")
         } header: {
             Text("동기화")
         } footer: {

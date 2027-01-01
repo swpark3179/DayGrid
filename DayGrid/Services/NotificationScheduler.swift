@@ -118,10 +118,10 @@ final class NotificationScheduler {
         }
     }
 
-    /// 하루 뒤에 백그라운드 새로 고침을 한 번 더 부탁한다.
+    /// 하루 뒤에 백그라운드 새로 고침을 한 번 더 부탁한다. Claude를 연결했으면 한 시간 뒤다(실제 시점은 iOS가 정한다).
     func scheduleBackgroundRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshTaskID)
-        request.earliestBeginDate = Date().addingTimeInterval(24 * 3600)
+        request.earliestBeginDate = Date().addingTimeInterval(RemoteSyncService.shared.isEnabled ? 3600 : 24 * 3600)
         try? BGTaskScheduler.shared.submit(request)
     }
 

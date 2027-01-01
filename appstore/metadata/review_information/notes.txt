@@ -6,8 +6,8 @@ DayGrid is a free personal calendar and to-do app for Korean-speaking iPhone use
 
 2. Purpose and target audience
 - For individuals in Korea who want events and to-dos on one monthly grid, together with Korean public holidays and birthdays.
-- Problem: typical calendar apps keep undated to-dos elsewhere and handle Korean substitute holidays, election days and Korean lunar birthdays poorly.
-- Value: events, tasks, holidays and solar/lunar birthdays on the month grid; undated tasks wait in a Later list and are dragged onto a date; recurring tasks are tracked. No account, no ads; data stays on the device and in the user's own iCloud.
+- Problem: typical calendar apps keep undated to-dos elsewhere and handle Korean holidays and lunar birthdays poorly.
+- Value: events, tasks, holidays and birthdays on the month grid; undated tasks wait in a Later list; recurring tasks are tracked. No account, no ads; data stays on the device and in the user's own iCloud.
 
 3. How to use the main features
 No setup, login or sample files are needed. The app starts with an empty calendar.
@@ -26,13 +26,14 @@ No setup, login or sample files are needed. The app starts with an empty calenda
 - Apple iCloud (CloudKit private database, container iCloud.io.github.swpark3179.DayGrid): optional sync using the Apple Account signed in on the device. Without iCloud the app works fully and keeps data on the device.
 - GitHub (raw.githubusercontent.com): one public JSON file of Korean election days and temporary holidays, checked at most once a day. No user data is sent. A copy is bundled, so the app also works offline.
 - GitHub Pages: support and privacy policy pages, opened in Safari.
-- Open-source code bundled in the app and run on the device: markdown-it (MIT) and DOMPurify (Apache-2.0) for the note preview. The Korean lunar calendar table is built in (KASI data via the MIT-licensed korean_lunar_calendar package).
-- No authentication, payment, AI, analytics, advertising or tracking services, and no third-party SDKs.
+- Settings > Claude 연결 (Claude connection): optional, off by default, for users who run their own MCP server. After entering its address and key and agreeing to a consent alert, the app syncs events and to-dos with that server over HTTPS, and a Claude (Anthropic) account the user connected to it can read and change them. We provide no server and receive no data. Users can disconnect and erase the copy.
+- Open-source code bundled and run on the device: markdown-it (MIT), DOMPurify (Apache-2.0), and a Korean lunar table (MIT).
+- No authentication, payment, analytics, advertising or tracking services, and no third-party SDKs.
 
 5. Regional differences
 The app functions the same in all regions. The UI is Korean, and it always shows South Korean public holidays. No feature changes by region or storefront.
 
 6. Regulated industry or third-party material
-Not applicable. The app is not in a regulated industry and contains no protected third-party material. Holiday rules come from public Korean government regulations, and the open-source license files are bundled with the app.
+Not applicable. Holiday rules come from public Korean government regulations, and open-source license files are bundled.
 
 Tested on: [[iPhone model]], iOS [[iOS version]], with the TestFlight build of this version.

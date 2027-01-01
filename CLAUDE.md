@@ -9,8 +9,8 @@ iOS 전용 개인 일정 앱이다(SwiftUI + SwiftData, iOS 18+). 전체 계획�
 
 ## 명령
 - Core 테스트: `swift test --package-path Packages/DayGridCore`
-  - 이 클라우드 세션은 네트워크 정책 때문에 download.swift.org에 접근할 수 없어서, 로컬에 Swift를 설치할 수 없다.
-  - 그래서 CI에서 실행한다. ubuntu 잡은 `swift:6.2-noble` 컨테이너를 쓰고, macOS 잡도 같은 테스트를 돌린다.
+  - 이 클라우드 세션은 네트워크 정책 때문에 download.swift.org에 접근할 수 없다. 대신 Docker Hub의 `library/swift:6.2-noble` 이미지에서 가장 큰 레이어(약 1GB)를 받아 풀면 `usr/bin/swift`로 로컬에서 돌릴 수 있다(2027-01-01 확인).
+  - CI에서도 실행한다. ubuntu 잡은 `swift:6.2-noble` 컨테이너를 쓰고, macOS 잡도 같은 테스트를 돌린다.
 - 앱(CI macOS 러너): `xcodegen generate` → `xcodebuild test -project DayGrid.xcodeproj -scheme DayGrid -destination id=<시뮬레이터 UDID> CODE_SIGNING_ALLOWED=NO`
 - 스크린샷: UI 테스트가 `XCTAttachment(lifetime: .keepAlways)`로 남기면, CI가 `screenshots` 아티팩트로 올린다. 이름은 `NN-화면` 형식으로 붙인다.
 - 앱 아이콘: `python3 scripts/make_app_icon.py DayGrid/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png`
@@ -26,6 +26,11 @@ iOS 전용 개인 일정 앱이다(SwiftUI + SwiftData, iOS 18+). 전체 계획�
     - 관련 파일(`appstore/**`, `AppStoreTests.swift`, `scripts/appstore/**`)을 바꾼 PR에서 저절로 돈다. 수동 실행도 된다.
     - 스크린샷 문구는 `appstore/screenshots.json`이다. 글꼴은 Pretendard(OFL)를 워크플로가 받아 해시로 확인한다.
   - 안내 페이지(소개, 지원, 개인정보 처리방침)는 `site/`다. main에 머지하면 Pages 워크플로가 `https://swpark3179.github.io/DayGrid/`에 올린다.
+- Claude 연결용 중계 서버(Phase 25, `docs/MCP.md`): `supabase/functions/daygrid`. 테스트는 `cd supabase/tests && deno test --parallel --allow-read --allow-env --allow-net --allow-write`다.
+  - 원본은 앱이다. 서버에는 사본과 대기 중인 변경만 둔다. 지우는 도구는 만들지 않는다(취소선으로 대신한다).
+  - 변경을 사본에 반영하는 규칙(`model.ts`의 `apply`)은 앱의 `RemoteCommandApplier`와 결과가 같아야 한다. 한쪽을 바꾸면 다른 쪽도 바꾸고, 두 쪽 테스트가 함께 읽는 `supabase/tests/fixtures/apply_cases.json`에 사례를 더한다.
+  - 주고받는 모양은 Core `RemoteSync.swift`와 서버의 `model.ts`·`sync.ts`가 같아야 한다. 서버는 없는 칸을 거절하므로 값이 없으면 `null`을 적는다.
+  - 키 값과 일정 내용을 저장소, 채팅, 로그에 남기지 않는다.
 - TestFlight: `.github/workflows/testflight.yml`을 수동 실행한다(`main` 브랜치). 서명 없이 아카이브하고, ad-hoc 서명으로 entitlements를 넣는다. 그다음 `scripts/ci/asc_signing.py`가 App Store Connect API로 배포 인증서와 프로파일을 준비하고, 수동 서명으로 내보내면서 업로드한다. Xcode 클라우드 서명은 iCloud 컨테이너 조회에서 401이 나서 쓰지 않는다. 입력 `upload`를 끄면 서명까지만 확인한다. 필요한 GitHub Secrets와 사용자 준비는 `docs/TESTFLIGHT.md`에 있다. API 키 값은 저장소나 채팅에 남기지 않는다.
   - 배포 인증서는 Secrets(`DIST_P12_BASE64`, `DIST_P12_PASSWORD`)에 둔 것을 계속 쓴다. 워크플로에서 인증서를 폐기하지 않는다.
     - 폐기한 인증서로 서명한 빌드는 TestFlight에서는 돌지만 App Store 심사에서 잘못된 바이너리가 된다(2026-11 첫 심사).
@@ -130,6 +135,11 @@ iOS 전용 개인 일정 앱이다(SwiftUI + SwiftData, iOS 18+). 전체 계획�
   - 동기화 오류는 Core `CloudKitErrorReader`로 나눈다. 바깥 오류(`partialFailure` 등)만 보지 말고 안쪽 오류까지 펼친다.
     - 이벤트의 오류에 안쪽 오류가 없을 수 있다(빌드 10: `partialFailure(2)`뿐). 그래서 실패하면 `CloudSyncLogReader`(OSLogStore, 이 프로세스)로 그 시각의 CloudKit·Core Data 기록을 읽는다.
     - 읽은 기록은 `CloudKitErrorReader.failure(fromLog:)`/`logReport(_:)`로 나눈 뒤, `CloudSyncState.attachLog`로 붙인다.
+- Claude 연결의 앱 쪽(Phase 25, 설정 → "Claude 연결 (MCP 서버)")
+  - 통신은 `RemoteSyncService`만 한다. 기본은 꺼짐이고, 보낼 내용에 동의를 받은 뒤에만 연결한다. 테스트 실행에서는 통신하지 않는다(`isAllowed`).
+  - 일정을 고치는 코드는 `updatedAt`을 지금으로 바꾼다. 이 값이 Claude가 요청한 시각보다 뒤면 앱의 내용을 남긴다(충돌). Claude의 변경을 반영할 때만 요청한 시각으로 둔다.
+  - 올리는 항목이나 범위를 바꾸면 동의 문구(`RemoteSyncView`), `site/privacy/`, 심사 메모 4번, 서버 안내문(`mcp.ts`)도 바꾼다.
+  - 키는 `RemoteKeyStore`(키체인, 이 기기만)에만 둔다. UserDefaults에 적지 않는다.
 - App Store 등록(Phase 21)
   - 안내 페이지 URL은 `AppLinks`에 둔다. `appstore/metadata/ko/*_url.txt`와 같아야 한다(`check_metadata.py`가 확인한다).
   - 설정 → 정보에 지원·개인정보 처리방침 링크를 둔다(심사 지침 5.1.1).
@@ -148,7 +158,7 @@ iOS 전용 개인 일정 앱이다(SwiftUI + SwiftData, iOS 18+). 전체 계획�
   - 화면 코드에서 `preferredColorScheme`을 쓰지 않는다. 시스템(nil)으로 되돌릴 때 바로 돌아오지 않는 경우가 있다.
 - UI 테스트는 실행 인자(`-UITestFixedToday`, `-UITestSeedData`)로 날짜와 데이터를 고정해서, 항상 같은 스크린샷이 나오게 한다.
 - UI 테스트에서 찾는 요소에는 `accessibilityIdentifier`를 붙인다. 화면 뒤의 달력에도 같은 제목이 보이므로, 시트 안의 텍스트는 목록 식별자 아래에서 찾는다.
-  - 지금 쓰는 식별자: `calendar.day.yyyy-MM-dd`, `calendar.add`, `dayDetail.list`, `dayDetail.add`, `editor.title`, `editor.delete`, `inbox.input`, `inbox.list`, `assign.today`/`assign.tomorrow`/`assign.weekend`, `assign.save`, `editor.body`, `body.mode`, `body.editor`, `body.preview`, `calendar.birthdays`, `birthdays.add`, `person.name`, `recurring.list`, `recurring.add`, `recurring.title`, `birthdays.list`, `holidays.list`, `settings.sync`, `calendar.monthTitle`, `monthPicker.year`/`monthPicker.previousYear`/`monthPicker.nextYear`/`monthPicker.month.N`, `dayDetail.body`, `reader.title`, `reader.category`, `reader.complete`, `dayDetail.timeline`, `settings.dayDetailStyle`, `settings.workdayStart`, `settings.workdayEnd`, `settings.appearance`, `toast`, `toast.undo`, `category.<카테고리 이름>`(없음은 `category.없음`), `reminder.<알림 이름>`(예: `reminder.10분 전`), `editor.moveToInbox`, `settings.support`, `settings.privacy`, `settings.badge`, `editor.cancelled`, `pending.banner`, `pending.list`
+  - 지금 쓰는 식별자: `calendar.day.yyyy-MM-dd`, `calendar.add`, `dayDetail.list`, `dayDetail.add`, `editor.title`, `editor.delete`, `inbox.input`, `inbox.list`, `assign.today`/`assign.tomorrow`/`assign.weekend`, `assign.save`, `editor.body`, `body.mode`, `body.editor`, `body.preview`, `calendar.birthdays`, `birthdays.add`, `person.name`, `recurring.list`, `recurring.add`, `recurring.title`, `birthdays.list`, `holidays.list`, `settings.sync`, `calendar.monthTitle`, `monthPicker.year`/`monthPicker.previousYear`/`monthPicker.nextYear`/`monthPicker.month.N`, `dayDetail.body`, `reader.title`, `reader.category`, `reader.complete`, `dayDetail.timeline`, `settings.dayDetailStyle`, `settings.workdayStart`, `settings.workdayEnd`, `settings.appearance`, `toast`, `toast.undo`, `category.<카테고리 이름>`(없음은 `category.없음`), `reminder.<알림 이름>`(예: `reminder.10분 전`), `editor.moveToInbox`, `settings.support`, `settings.privacy`, `settings.badge`, `editor.cancelled`, `pending.banner`, `pending.list`, `settings.remote`, `remote.url`, `remote.key`, `remote.connect`
   - 취소선을 그은 일정의 제목(목록, 달력 막대·칩)은 접근성 값이 "취소선"이다. UI 테스트는 `value`로 확인한다.
   - 달력에서 오늘까지 남은 할일의 제목은 접근성 값이 "남은 할일"이다.
   - 실행 인자 `-UITestPendingTasks`는 샘플에 남은 할일 3개를 더한다. 목록이 저절로 뜨게 하려면 `-pendingSheetShownDay 0`, 막으려면 `-pendingSheetShownDay 20261019`를 함께 넘긴다.
@@ -159,7 +169,7 @@ iOS 전용 개인 일정 앱이다(SwiftUI + SwiftData, iOS 18+). 전체 계획�
     - 설정의 Picker를 눌러 바꾸지 않는다. 값이 시뮬레이터에 남아 다른 테스트의 스크린샷이 바뀐다.
 - 시트를 닫은 뒤에는 `waitForNonExistence`로 닫힌 것을 확인하고 다음 조작을 한다. 닫히는 중인 시트 위로 탭이 들어가면 엉뚱한 버튼이 눌린다.
 - UI 테스트 도우미(`launchApp`, `drag`, `tabButton`, `attachScreenshot`, `element(_:in:)`)는 `DayGridUITests/UITestSupport.swift`에 있다. 새 테스트 파일도 이것을 쓴다.
-  - 스크린샷 번호: `ScreenshotTests` 01–15와 34, `FeatureScreenshotTests` 16–25, `CalendarExtrasTests` 26–27, `DragTests` 28–29, 33, 40, `TimelineTests` 30–32, `MotionTests` 35–37, `EditorTests` 38–39, `StrikethroughTests` 41–42, `PendingTaskTests` 43–45. 새 화면은 46부터 붙인다. App Store 화면(`AppStoreScreenshotTests`)은 따로 01–09다.
+  - 스크린샷 번호: `ScreenshotTests` 01–15와 34, `FeatureScreenshotTests` 16–25, `CalendarExtrasTests` 26–27, `DragTests` 28–29, 33, 40, `TimelineTests` 30–32, `MotionTests` 35–37, `EditorTests` 38–39, `StrikethroughTests` 41–42, `PendingTaskTests` 43–45, `RemoteSyncUITests` 46. 새 화면은 47부터 붙인다. App Store 화면(`AppStoreScreenshotTests`)은 따로 01–09다.
   - 도우미 `labelContaining(_:in:)`, `scrollUntilVisible(_:in:)`, `setSwitch(_:on:)`(토글 켜고 끄기)도 `UITestSupport.swift`에 있다.
   - 버튼 행(생일, 개인 휴일 목록)은 안의 글자가 라벨 하나로 합쳐질 수 있다. 정확한 글자 대신 `label CONTAINS`로 찾는다.
   - iOS 26 탭 막대의 배지 숫자는 접근성 트리에 나오지 않는다. 배지는 UI 테스트로 검사하지 않고, 개수는 단위 테스트로 확인한다.
