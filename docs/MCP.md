@@ -19,7 +19,11 @@ DayGrid 앱 ──(앱 키)▶ /daygrid/sync ┘
 - [ ] 2단계: 앱의 동기화와 설정 화면. **시작하기 전에 서버의 샘플 일정과 시험 삼아 넣은 변경을 지운다.** 남겨 두면 앱에 들어온다.
 
 ## 준비
-1. 32자 이상의 무작위 값을 두 개 만든다(암호 관리 앱의 암호 생성기, 64자 권장). 서로 달라야 한다.
+1. 키를 만든다. [SQL 편집기](https://supabase.com/dashboard/project/gkgoshlgpthkgdmsozio/sql/new)에서 아래를 실행하면 64자가 나온다. 키마다 따로 만든다.
+   ```sql
+   select replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') as key;
+   ```
+   - 직접 정한 암호는 쓰지 않는다. 32자보다 짧으면 서버가 받지 않고, Supabase 접속 기록에 키의 앞 10자가 남는다.
 2. Supabase 대시보드 → `daygrid` 프로젝트 → **Edge Functions** → **Secrets**에 넣는다. 채팅, 저장소, 메모에는 적지 않는다.
    - `DAYGRID_MCP_KEY`: Claude 커넥터에 넣을 값
    - `DAYGRID_APP_KEY`: 앱 설정에 넣을 값(2단계)
@@ -33,8 +37,9 @@ DayGrid 앱 ──(앱 키)▶ /daygrid/sync ┘
 - 그만 쓰려면 Claude에서 커넥터를 지우고, Supabase 프로젝트를 지운다. 앱의 일정은 그대로 남는다.
 
 ## 문제가 생기면
-- **`server key is not configured`(503)**: Secret이 없거나 32자보다 짧다.
-- **`unauthorized`(401)**: 키가 다르다. 두 키를 바꿔 넣지 않았는지 본다.
+- Claude에서 연결이 안 되면 키 없이 서버를 불러 본다: `curl -X POST <서버 URL>/mcp`. 401이면 서버의 키는 제대로 들어간 것이다.
+- **`server key is not configured`(503)**: Secret이 없거나, 이름이 `DAYGRID_MCP_KEY`와 다르거나, 32자보다 짧다. 2027-01-01 첫 연결이 이 오류로 실패했다.
+- **키를 넣었는데 `unauthorized`(401)**: 커넥터의 키가 서버와 다르다. 두 키를 바꿔 넣지 않았는지 본다. Supabase → Edge Functions → `daygrid`의 접속 기록에서 상태 코드를 볼 수 있다.
 - **응답이 없다**: Free 프로젝트는 7일 동안 사용이 적으면 멈춘다. 대시보드에서 **Resume project**를 누른다.
 
 ## 개발
