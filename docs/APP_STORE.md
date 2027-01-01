@@ -59,6 +59,7 @@ ASC → 앱 → DayGrid.
 - "이 앱에서 데이터를 수집합니까?" → **아니요, 이 앱에서 데이터를 수집하지 않습니다**
   - Apple의 "수집"은 개발자나 제3자가 기기 밖으로 보낸 데이터를 볼 수 있는 경우다.
   - DayGrid의 데이터는 기기와 사용자 본인의 iCloud 개인 DB(CloudKit)에만 있고, 개발자는 볼 수 없다. 연락처의 생일도 기기 안에서 읽어 같은 곳에 저장한다.
+  - Claude 연결(1.3)은 이용자가 직접 마련한 서버로 보낸다. 개발자나 앱에 넣은 제3자 코드가 볼 수 없어 "수집"이 아니다(Apple "App privacy details"의 정의, 2027-01-01 확인). 개발자가 서버를 제공하게 되면 답을 바꿔야 한다.
   - 광고, 분석, 추적, 제3자 SDK가 없다. `PrivacyInfo.xcprivacy`도 같은 내용이다(추적 없음, 수집 데이터 없음).
 
 ### 버전 1.0 페이지
@@ -223,3 +224,8 @@ Thank you.
 - 원인: 1.1이 승인됐는데 `MARKETING_VERSION`이 1.1 그대로였다. 확인 단계가 아카이브 전에 제대로 막았다.
 - 고침: 1.2로 올렸다(Phase 23 취소선이 들어간 버전). `release_notes.txt`도 1.2 문구로 바꿨다.
 - 1.2에는 CloudKit 필드 `CD_cancelledAt`이 새로 있다. TestFlight를 올리기 전에 "CloudKit schema" 워크플로(import)를 실행하고 Production에 배포한다(`docs/ICLOUD.md`).
+
+### 1.3을 낼 때 (2027-01-01)
+- 들어간 것: 남은 할일 강조(Phase 24), Claude 연결(Phase 25). 모델은 그대로라 CloudKit 배포는 필요 없다.
+- ASC에서 지난 버전에서 이어진 글도 바꾼다: 설명(`description.txt`), 새로운 기능(`release_notes.txt`), 심사 메모(`notes.txt`, 4번에 Claude 연결).
+- 개인정보 처리방침 페이지는 main에 머지하면 바뀐다. 심사에 내기 전에 새 내용이 보이는지 확인한다.
